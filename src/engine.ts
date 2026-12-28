@@ -5,7 +5,7 @@ const AudioCtxCtor: typeof AudioContext | undefined =
     ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
     : undefined
 
-const GESTURE_EVENTS = ['pointerdown', 'touchstart', 'mousedown', 'keydown'] as const
+const GESTURE_EVENTS = ['pointerdown', 'touchstart', 'touchend', 'mousedown', 'keydown'] as const
 
 class AudioEngine {
   private ctx: AudioContext | null = null
@@ -108,21 +108,17 @@ class AudioEngine {
     if (typeof document === 'undefined') return
     this._unlockBound = true
 
-    let unlocking = false
     const unlock = () => {
-      if (unlocking) return
-      unlocking = true
+      // Escape and the start of a touch don't count as user activation, so audio can't start yet.
+      if (navigator.userActivation?.isActive === false) return
       const c = this.createContext()
       if (!c) return
       if (c.state === 'suspended') {
         c.resume().then(
           () => {
             if (c.state === 'running') this._unlockTeardown?.()
-            else unlocking = false
           },
-          () => {
-            unlocking = false
-          },
+          () => {},
         )
       }
       // iOS Safari additionally needs a node started inside the gesture.

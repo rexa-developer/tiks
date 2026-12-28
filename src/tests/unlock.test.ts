@@ -78,4 +78,37 @@ describe('gesture unlock', () => {
     const ctx = audioEngine.getContext() as unknown as { resume: ReturnType<typeof vi.fn> }
     expect(ctx.resume).toHaveBeenCalledTimes(2)
   })
+
+  it('retries on the next gesture while an earlier resume is still pending', async () => {
+    // Chrome keeps resume() pending, not rejected, when it is called without user activation
+    class PendingResumeContext extends (globalThis.AudioContext as any) {
+      state: AudioContextState = 'suspended'
+      resume = vi.fn(() => new Promise<void>(() => {}))
+    }
+    vi.stubGlobal('AudioContext', PendingResumeContext)
+
+    const { audioEngine } = await import('../engine')
+    audioEngine.init()
+
+    document.dispatchEvent(new Event('pointerdown'))
+    document.dispatchEvent(new Event('pointerdown'))
+
+    const ctx = audioEngine.getContext() as unknown as { resume: ReturnType<typeof vi.fn> }
+    expect(ctx.resume).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits for an event that counts as user activation', async () => {
+    const userActivation = { isActive: false }
+    vi.stubGlobal('navigator', { userActivation })
+
+    const { audioEngine } = await import('../engine')
+    audioEngine.init()
+
+    document.dispatchEvent(new Event('touchstart'))
+    expect(audioEngine.getContext()).toBeNull()
+
+    userActivation.isActive = true
+    document.dispatchEvent(new Event('touchend'))
+    expect(audioEngine.getContext()).toBeTruthy()
+  })
 })
