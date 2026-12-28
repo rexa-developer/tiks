@@ -70,6 +70,18 @@ describe('bindTiks', () => {
     expect(spy.mock.calls[0][0]).toBe(generators.toggleOn)
   })
 
+  it('label around a checkbox: one click plays one sound', () => {
+    const spy = vi.spyOn(audioEngine, 'playSound')
+    document.body.innerHTML = '<label data-tiks="click"><input type="checkbox"><span>Remember me</span></label>'
+    unbind = bindTiks()
+
+    document.body.querySelector('span')!.click()
+    expect(spy).toHaveBeenCalledTimes(1)
+
+    document.body.querySelector('input')!.click()
+    expect(spy).toHaveBeenCalledTimes(2)
+  })
+
   it('unknown value: silently ignored, no playSound call, no throw', () => {
     const spy = vi.spyOn(audioEngine, 'playSound')
     document.body.innerHTML = '<button data-tiks="kaboom">Kaboom</button>'
